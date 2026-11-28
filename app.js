@@ -29,6 +29,18 @@ function createAt(x,y){
 function event(p){if(p===active.phase)return;active.phase=p;active.start=performance.now()/1000;if(ctx&&ctx.state==='running'){let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=p==='blast'?180:82;o.frequency.exponentialRampToValueAtTime(30,ctx.currentTime+1.2);g.gain.value=.14;g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+1.5);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+1.5)}}
 const guide=$('#guide'), guideStar=universe[1], toolsButton=$('#tools'), footer=$('footer');
 let introduced=false;
+const manual=$('#manual'),tabs=[...document.querySelectorAll('[data-mode]')];
+$('#help').onclick=()=>manual.showModal();
+manual.addEventListener('click',e=>{if(e.target===manual)manual.close()});
+for(const tab of tabs)tab.onclick=()=>{
+ if(mode.value===tab.dataset.mode)return;
+ mode.value=tab.dataset.mode;mode.dispatchEvent(new Event('change'));
+};
+function refreshTabs(){
+ for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.mode===mode.value));
+ main.classList.toggle('screening',mode.value==='film');
+}
+refreshTabs();
 function openTools(open){
  footer.classList.toggle('open',open);toolsButton.setAttribute('aria-expanded',String(open));
 }
@@ -82,9 +94,9 @@ canvas.onpointerleave=()=>hover=null;
 canvas.ondblclick=e=>{if(mode.value==='mouse')createAt(...point(e))};
 canvas.onpointermove=e=>{if(mode.value==='mouse'){const pos=point(e);hover=nearestAt(...pos);active.wind=Math.min(1,active.wind+Math.hypot(e.movementX,e.movementY)*.003);drag(...pos)}};
 canvas.onwheel=e=>{if(mode.value==='mouse')active.size=Math.max(.18,Math.min(2,active.size-e.deltaY*.001))};
-onkeydown=e=>{if(e.key.toLowerCase()==='h')main.classList.toggle('clean');if(mode.value==='film'&&e.code==='Space')film=performance.now()/1000;if(mode.value!=='mouse')return;const p=['star','galaxy','blast','hole'][+e.key-1];if(p){if(p==='blast')active.phase='';event(p)}if(e.key==='5'){active.size=.38;event('hole')}if(e.key==='ArrowLeft')active.speed-=.25;if(e.key==='ArrowRight')active.speed+=.25};
+onkeydown=e=>{if(manual.open)return;if(e.key.toLowerCase()==='h')main.classList.toggle('clean');if(mode.value==='film'&&e.code==='Space')film=performance.now()/1000;if(mode.value!=='mouse')return;const p=['star','galaxy','blast','hole'][+e.key-1];if(p){if(p==='blast')active.phase='';event(p)}if(e.key==='5'){active.size=.38;event('hole')}if(e.key==='ArrowLeft')active.speed-=.25;if(e.key==='ArrowRight')active.speed+=.25};
 let detector,loading,token=0,stamp=-1,tracked='',candidate='',since=0,cool=0,closed=0,previous=null,handTime=0,count=0;
-mode.onchange=async()=>{openTools(false);$('#pip').hidden=true;release();hover=null;field=1;const id=++token;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;aside.hidden=true;hint.textContent='';film=performance.now()/1000;if(mode.value==='film'){cast=universe.map(b=>({...b,weights:{...b.weights}}));active=cast.find(b=>b.phase==="hole")||cast[0]}else if(cast!==universe){cast=universe;active=cast.find(b=>b.phase==="hole")||cast[0]}previous=null;closed=0;candidate=tracked='';if(!['hands','debug'].includes(mode.value))return;
+mode.onchange=async()=>{refreshTabs();openTools(false);$('#pip').hidden=true;release();hover=null;field=1;const id=++token;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;aside.hidden=true;hint.textContent='';film=performance.now()/1000;if(mode.value==='film'){cast=universe.map(b=>({...b,weights:{...b.weights}}));active=cast.find(b=>b.phase==="hole")||cast[0]}else if(cast!==universe){cast=universe;active=cast.find(b=>b.phase==="hole")||cast[0]}previous=null;closed=0;candidate=tracked='';if(!['hands','debug'].includes(mode.value))return;
 try{hint.textContent='正在启动本地手部追踪…';loading??=(async()=>{const {FilesetResolver,HandLandmarker}=await import('./vendor/vision_bundle.mjs');return HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks('./vendor/wasm'),{baseOptions:{modelAssetPath:'./vendor/hand.task'},runningMode:'VIDEO',numHands:2})})();detector=await loading;if(id!==token)return;let stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});if(id!==token){stream.getTracks().forEach(t=>t.stop());return}video.srcObject=stream;await video.play();if(id!==token)return;$('#pip').hidden=mode.value==='debug';$('#pip').setAttribute('aria-pressed',String(show));aside.hidden=!(show||mode.value==='debug');hint.textContent=''}catch(e){if(id===token){if(!detector)loading=null;mode.value='mouse';await mode.onchange();hint.textContent='摄像头启动失败，已切换鼠标键盘 · '+e.name}}};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function hands(t){if(!video.srcObject||video.readyState<2||stamp===video.currentTime||t-handTime<.05)return;handTime=t;stamp=video.currentTime;let hs=detector.detectForVideo(video,performance.now()).landmarks.sort((a,b)=>a[9].x-b[9].x);count=hs.length;let c=bones.getContext('2d');bones.width=video.videoWidth;bones.height=video.videoHeight;if(mode.value==='debug')for(const h of hs){c.strokeStyle='#9ce4e5';for(const chain of [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]]){c.beginPath();chain.forEach((i,j)=>c[j?'lineTo':'moveTo'](h[i].x*bones.width,h[i].y*bones.height));c.stroke()}}
@@ -130,5 +142,8 @@ for(const b of cast){
  if(b.weights.planet<.99&&b.phase!=='dark'){gl.blendFunc(gl.ONE,gl.ONE);draw(2,w,h,px,py,{...vals,light:light*(1-b.weights.planet)},Math.floor(quality*(b===active?33000:Math.min(10000,48000/cast.length))))}
 }
 updateGuide();
-$('#selection').textContent=mode.value==='film'?'创 世':cast.length+' 个天体 · '+(phases[active.phase]||'星空');
+const caption='当前焦点  /  '+cast.length+' 个天体';
+if($('#selection').textContent!==caption)$('#selection').textContent=caption;
+const name=phases[active.phase]||'星空';
+if($('#subjectName').textContent!==name)$('#subjectName').textContent=name;
 $('pre').textContent=mode.value==='debug'?Math.round(1/dtAvg)+' FPS · '+w+'×'+h+'\n'+count+' hands · '+tracked:'';requestAnimationFrame(frame)}requestAnimationFrame(frame);

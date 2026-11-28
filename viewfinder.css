@@ -25,3 +25,35 @@ i{font:18px Georgia}.mode select{appearance:none;border:none;border-radius:24px;
 #title,#hint{position:absolute;width:100%;text-align:center;pointer-events:none}#title{top:70%;font:clamp(18px,4cqw,60px) Georgia;letter-spacing:.13em}#hint{bottom:19%;padding:0 12px}
 aside{position:absolute;right:4%;top:15%;width:22%;max-width:240px;border-radius:8px;overflow:hidden}video,#bones{display:block;width:100%;transform:scaleX(-1)}#bones{position:absolute;inset:0}pre{position:absolute;top:15%;left:4%}
 .clean :is(header,footer,#guide,#hint,pre),[hidden]{display:none!important}
+
+/* Optical identity and edge lighting stay outside the recorded image. */
+main:not(.clean)::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#03060da3,transparent 23%,transparent 70%,#04070dcf)}
+header{top:5.7%;align-items:flex-start}
+.signature{gap:clamp(10px,1.25cqw,24px);color:#f5efdf}
+.signature b{font:normal clamp(36px,5.4cqw,93px)/.85 Georgia,"Times New Roman",serif;letter-spacing:-.07em}
+.signature span{align-self:flex-end;margin-bottom:.16em;padding-left:0;border:0;letter-spacing:.31em;color:#e1caa4;font-family:"Songti SC",SimSun,serif}
+.orbit-mark{display:block;position:relative;width:clamp(24px,3.2cqw,55px);aspect-ratio:1;border:1px solid #f6d6a3;border-radius:50%;box-shadow:inset 3px 0 0 #d5ac74;transform:rotate(28deg)}
+.orbit-mark:after{content:"";position:absolute;inset:38% -29%;border:1px solid #f6d6a3;border-radius:50%;transform:rotate(-56deg)}
+.help-trigger{pointer-events:auto;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;padding:0;background:#0a0d1459;border-color:#f9ebd65c;font:italic 17px Georgia}
+.subject{position:absolute;left:4%;bottom:16%;display:grid;gap:.25em;color:#fff2db;pointer-events:none;text-shadow:0 2px 10px #030407}
+.subject small{font-size:10px;letter-spacing:.13em;color:#dcc7a8}.subject small:before{width:16px;height:1px;border-radius:0}
+.subject strong{font:400 clamp(23px,3.05cqw,52px)/1.25 "Songti SC","Noto Serif CJK SC",SimSun,serif;letter-spacing:.16em}
+.clean .subject,.screening .subject{display:none}
+footer{bottom:3%;border-top:1px solid #eee1cd45;padding-top:clamp(6px,1cqw,16px)}
+#modeTabs{pointer-events:auto;display:flex;align-items:center;gap:3px}
+#modeTabs button,.strip button{background:transparent;border:1px solid transparent;border-radius:3px;backdrop-filter:none;color:#d2cfd0}
+#modeTabs button{padding:8px 13px;font-size:12px;letter-spacing:.08em}
+#modeTabs button[aria-pressed=true]{background:#e3cba9;color:#191815;border-color:#edd8b8}
+#modeTabs button:hover:not([aria-pressed=true]),.strip button:hover{background:#ffffff17;color:white}
+.strip{border:0;background:transparent;backdrop-filter:none;padding:0;align-items:center}
+.strip button:first-child{color:#f5debb;margin-right:5px}.strip button[aria-pressed=true]{color:#f4cb8e}
+.mode{display:none}
+dialog{width:min(360px,88vw);color:#eae1d2;background:#10151bf5;border:1px solid #b5a48c88;padding:24px 26px;border-radius:5px;box-shadow:0 20px 80px #0008}
+dialog::backdrop{background:#03070b99;backdrop-filter:blur(4px)}
+.manual-head{display:flex;justify-content:space-between;align-items:center}.manual-head h2{margin:0;font:24px Georgia,SimSun,serif}.manual-head button{width:30px;height:30px;font-size:18px}
+dl{display:grid;grid-template-columns:auto 1fr;margin:18px 0 0}dt,dd{font-size:12px;border-top:1px solid #ffffff18;padding:10px 0;margin:0}dt{color:#d9bb8d;padding-right:18px}dd{color:#dedbd5}
+.portrait footer{right:auto;border:0;bottom:7%;padding:0}.portrait .subject{bottom:17%}.portrait:has(footer.open) .subject{visibility:hidden}
+.portrait #modeTabs{display:none}.portrait .mode{display:flex}.portrait #controls{padding:6px;background:#0c1018ef;border:1px solid #b9a17e66;border-radius:8px}
+.portrait .signature b{font-size:clamp(28px,8cqw,56px)}
+@container(max-width:480px){main:not(.portrait) #modeTabs button{padding:5px;font-size:11px}.strip button{min-width:27px;padding:0 5px}.subject{bottom:20%}}
+main:not(.portrait) .subject{left:auto;right:4%;text-align:right}

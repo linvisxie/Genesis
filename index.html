@@ -4,13 +4,22 @@
 <title>Genesis ｜ 创世</title><link rel="stylesheet" href="viewfinder.css">
 </head><body><main>
 <canvas id="sky" aria-label="交互宇宙"></canvas>
-<header><div class="signature"><b>Genesis</b><span>创 世</span></div><small id="selection"></small></header>
+<header>
+<div class="signature"><i class="orbit-mark" aria-hidden="true"></i><b>Genesis</b><span>创世</span></div>
+<button class="help-trigger" id="help" title="操作指南" aria-label="打开操作指南">?</button>
+</header>
+<div class="subject"><small id="selection"></small><strong id="subjectName"></strong></div>
+<dialog id="manual" aria-labelledby="manualTitle"><form method="dialog">
+<div class="manual-head"><h2 id="manualTitle">操作指南</h2><button aria-label="关闭操作指南">×</button></div>
+<dl><dt>创造恒星</dt><dd>双击空处，或张开单掌</dd><dt>移动天体</dt><dd>按住拖动，或双指捏合</dd><dt>潮汐撕裂</dt><dd>将恒星缓缓移向黑洞</dd><dt>切换形态</dt><dd>键盘 1 至 5</dd><dt>纯净录制</dt><dd>按 H 隐藏或恢复界面</dd><dt>重播电影</dt><dd>电影模式下按空格</dd></dl>
+</form></dialog>
 <div id="guide"></div><div id="title"></div>
 <aside hidden><video muted playsinline></video><canvas id="bones"></canvas></aside>
 <pre></pre><div id="hint" role="status"></div>
 <footer>
 <button id="tools" aria-expanded="false" aria-controls="controls"><i aria-hidden="true">☷</i>取景控制</button>
 <div id="controls">
+<nav id="modeTabs" aria-label="交互模式"><button data-mode="mouse">鼠标键盘</button><button data-mode="hands">手势</button><button data-mode="film">电影</button><button data-mode="debug">调试</button></nav>
 <label class="mode"><i aria-hidden="true">◈</i><select id="mode" aria-label="交互模式"><option value="mouse">鼠标键盘</option><option value="film">电影演示</option><option value="hands">实时手势</option><option value="debug">识别调试</option></select><span aria-hidden="true">⌃</span></label>
 <div class="strip">
 <button id="ratio" title="切换画幅" aria-label="切换画幅">16:9</button>
