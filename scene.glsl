@@ -53,7 +53,7 @@ if(planet>.001){
 }
 float grabRadius=mix(.46,.29,grip)+planet*.22;
 float arc=exp(-abs(r-grabRadius)*210.)*smoothstep(.25,.85,cos(2.*a-t*.65));
-col+=grip*arc*vec3(.65,.87,1.);
+col+=grip*arc*mix(vec3(.65,.87,1.),vec3(1.,.63,.23),smoothstep(.12,.75,tide));
 col+=hole*flare*gold*(exp(-abs(edge)*48.)+.85*disk);
 col=1.-exp(-col*light);
 gl_FragColor=vec4(pow(col,vec3(.81)),clamp(opacity,0.,1.));}

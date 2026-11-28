@@ -27,9 +27,36 @@ function createAt(x,y){
  active=body('dark',x,y,.42,Math.random());delete active.weights.dark;cast.push(active);event('star');
 }
 function event(p){if(p===active.phase)return;active.phase=p;active.start=performance.now()/1000;if(ctx&&ctx.state==='running'){let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=p==='blast'?180:82;o.frequency.exponentialRampToValueAtTime(30,ctx.currentTime+1.2);g.gain.value=.14;g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+1.5);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+1.5)}}
-$('#sound').onclick=async e=>{ctx??=new AudioContext();if(e.target.textContent==='声音关'){await ctx.resume();e.target.textContent='声音开'}else{await ctx.suspend();e.target.textContent='声音关'}};
-function layout(){const a=portrait?9/16:16/9,w=Math.min(innerWidth,innerHeight*a);main.style.width=w+'px';main.style.height=w/a+'px'}onresize=layout;layout();$('#ratio').onclick=e=>{portrait=!portrait;e.target.textContent=portrait?'9:16':'16:9';layout()};
-$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():main.requestFullscreen();$('#pip').onclick=()=>{show=!show;aside.hidden=!video.srcObject||!(show||mode.value==='debug')};
+const guide=$('#guide'), guideStar=universe[1], toolsButton=$('#tools'), footer=$('footer');
+let introduced=false;
+function openTools(open){
+ footer.classList.toggle('open',open);toolsButton.setAttribute('aria-expanded',String(open));
+}
+toolsButton.onclick=()=>openTools(!footer.classList.contains('open'));
+document.addEventListener('pointerdown',e=>{if(!footer.contains(e.target))openTools(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&footer.classList.contains('open')){openTools(false);toolsButton.focus()}});
+$('#sound').onclick=async e=>{
+ const button=e.currentTarget,enable=button.getAttribute('aria-pressed')==='false';
+ ctx??=new AudioContext();
+ if(enable)await ctx.resume();else await ctx.suspend();
+ button.setAttribute('aria-pressed',String(enable));
+};
+function updateGuide(){
+ const teaching=!introduced&&cast.includes(guideStar)&&guideStar.phase==='star'&&cast.some(b=>b.phase==='hole');
+ const tidal=active.phase==='star'&&active.tide>.2&&!active.capture;
+ const visible=mode.value!=='film'&&(tidal||teaching);
+ guide.classList.toggle('visible',visible);
+ if(!visible)return;
+ const target=tidal?active:guideStar;
+ const right=tidal?Math.cos(target.angle)<0:target.cx<0;
+ const side=right&&target.cx<.45||target.cx<-.45;
+ guide.classList.toggle('right',side);
+ guide.style.left='clamp('+ (side?'8px':'7em')+',calc('+((target.cx+1)*50)+'% + '+(side?20:-20)+'px),'+(side?'calc(100% - 7em)':'calc(100% - 8px)')+')';
+ guide.style.top='clamp(36px,calc('+((1-target.cy)*50)+'% - 22px),95%)';
+ guide.textContent=tidal?'潮汐拉伸':mode.value==='mouse'?'拖向黑洞':'捏住，移向黑洞';
+}
+function layout(){main.classList.toggle("portrait",portrait);const a=portrait?9/16:16/9,w=Math.min(innerWidth,innerHeight*a);main.style.width=w+'px';main.style.height=w/a+'px'}onresize=layout;layout();$('#ratio').onclick=e=>{portrait=!portrait;openTools(false);e.target.textContent=portrait?'9:16':'16:9';layout()};
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():main.requestFullscreen();$('#pip').onclick=()=>{show=!show;$('#pip').setAttribute('aria-pressed',String(show));aside.hidden=!video.srcObject||!(show||mode.value==='debug')};
 function point(e){const r=canvas.getBoundingClientRect();return [2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height]}
 let held=null,hover=null,lastMove=0,offsetX=0,offsetY=0,field=1;
 function release(){
@@ -39,7 +66,7 @@ function release(){
 function grip(x,y){
  release();held=nearestAt(x,y);
  if(!held||held.capture){held=null;return}
- active=held;offsetX=held.cx-x;offsetY=held.cy-y;held.vx=held.vy=0;lastMove=performance.now();
+ if(held===guideStar)introduced=true;active=held;offsetX=held.cx-x;offsetY=held.cy-y;held.vx=held.vy=0;lastMove=performance.now();
 }
 function drag(x,y){
  if(!held||held.capture)return;
@@ -57,8 +84,8 @@ canvas.onpointermove=e=>{if(mode.value==='mouse'){const pos=point(e);hover=neare
 canvas.onwheel=e=>{if(mode.value==='mouse')active.size=Math.max(.18,Math.min(2,active.size-e.deltaY*.001))};
 onkeydown=e=>{if(e.key.toLowerCase()==='h')main.classList.toggle('clean');if(mode.value==='film'&&e.code==='Space')film=performance.now()/1000;if(mode.value!=='mouse')return;const p=['star','galaxy','blast','hole'][+e.key-1];if(p){if(p==='blast')active.phase='';event(p)}if(e.key==='5'){active.size=.38;event('hole')}if(e.key==='ArrowLeft')active.speed-=.25;if(e.key==='ArrowRight')active.speed+=.25};
 let detector,loading,token=0,stamp=-1,tracked='',candidate='',since=0,cool=0,closed=0,previous=null,handTime=0,count=0;
-mode.onchange=async()=>{release();hover=null;field=1;const id=++token;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;aside.hidden=true;hint.textContent='';film=performance.now()/1000;if(mode.value==='film'){cast=universe.map(b=>({...b,weights:{...b.weights}}));active=cast.find(b=>b.phase==="hole")||cast[0]}else if(cast!==universe){cast=universe;active=cast.find(b=>b.phase==="hole")||cast[0]}previous=null;closed=0;candidate=tracked='';if(!['hands','debug'].includes(mode.value))return;
-try{hint.textContent='正在启动本地手部追踪…';loading??=(async()=>{const {FilesetResolver,HandLandmarker}=await import('./vendor/vision_bundle.mjs');return HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks('./vendor/wasm'),{baseOptions:{modelAssetPath:'./vendor/hand.task'},runningMode:'VIDEO',numHands:2})})();detector=await loading;if(id!==token)return;let stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});if(id!==token){stream.getTracks().forEach(t=>t.stop());return}video.srcObject=stream;await video.play();aside.hidden=!(show||mode.value==='debug');hint.textContent=''}catch(e){if(id===token){if(!detector)loading=null;mode.value='mouse';await mode.onchange();hint.textContent='摄像头启动失败，已切换鼠标键盘 · '+e.name}}};
+mode.onchange=async()=>{openTools(false);$('#pip').hidden=true;release();hover=null;field=1;const id=++token;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;aside.hidden=true;hint.textContent='';film=performance.now()/1000;if(mode.value==='film'){cast=universe.map(b=>({...b,weights:{...b.weights}}));active=cast.find(b=>b.phase==="hole")||cast[0]}else if(cast!==universe){cast=universe;active=cast.find(b=>b.phase==="hole")||cast[0]}previous=null;closed=0;candidate=tracked='';if(!['hands','debug'].includes(mode.value))return;
+try{hint.textContent='正在启动本地手部追踪…';loading??=(async()=>{const {FilesetResolver,HandLandmarker}=await import('./vendor/vision_bundle.mjs');return HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks('./vendor/wasm'),{baseOptions:{modelAssetPath:'./vendor/hand.task'},runningMode:'VIDEO',numHands:2})})();detector=await loading;if(id!==token)return;let stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});if(id!==token){stream.getTracks().forEach(t=>t.stop());return}video.srcObject=stream;await video.play();if(id!==token)return;$('#pip').hidden=mode.value==='debug';$('#pip').setAttribute('aria-pressed',String(show));aside.hidden=!(show||mode.value==='debug');hint.textContent=''}catch(e){if(id===token){if(!detector)loading=null;mode.value='mouse';await mode.onchange();hint.textContent='摄像头启动失败，已切换鼠标键盘 · '+e.name}}};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function hands(t){if(!video.srcObject||video.readyState<2||stamp===video.currentTime||t-handTime<.05)return;handTime=t;stamp=video.currentTime;let hs=detector.detectForVideo(video,performance.now()).landmarks.sort((a,b)=>a[9].x-b[9].x);count=hs.length;let c=bones.getContext('2d');bones.width=video.videoWidth;bones.height=video.videoHeight;if(mode.value==='debug')for(const h of hs){c.strokeStyle='#9ce4e5';for(const chain of [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]]){c.beginPath();chain.forEach((i,j)=>c[j?'lineTo':'moveTo'](h[i].x*bones.width,h[i].y*bones.height));c.stroke()}}
 if(!count){release();hover=null;previous=null;closed=0;candidate=tracked='';return}let h=hs[0],p=h[9],span=dist(h[0],p),open=[8,12,16,20].filter(i=>dist(h[i],h[0])>dist(h[i-2],h[0])*1.15).length,g='idle';
@@ -102,5 +129,6 @@ for(const b of cast){
  gl.disable(gl.SCISSOR_TEST);
  if(b.weights.planet<.99&&b.phase!=='dark'){gl.blendFunc(gl.ONE,gl.ONE);draw(2,w,h,px,py,{...vals,light:light*(1-b.weights.planet)},Math.floor(quality*(b===active?33000:Math.min(10000,48000/cast.length))))}
 }
+updateGuide();
 $('#selection').textContent=mode.value==='film'?'创 世':cast.length+' 个天体 · '+(phases[active.phase]||'星空');
 $('pre').textContent=mode.value==='debug'?Math.round(1/dtAvg)+' FPS · '+w+'×'+h+'\n'+count+' hands · '+tracked:'';requestAnimationFrame(frame)}requestAnimationFrame(frame);
