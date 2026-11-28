@@ -4,7 +4,9 @@ uniform float t,spin,star,galaxy,hole,blast,age,scale,light,wind,planet,hue;
 float hash(vec2 p){return fract(sin(dot(mod(p,1300.),vec2(127.1,311.7)))*43758.54);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float fog(vec2 p){return .53*n(p)+.27*n(p*2.1)+.13*n(p*4.4)+.07*n(p*9.1);}
+uniform float tide,angle,flare,grip;
 void main(){vec2 uv=(2.*gl_FragCoord.xy-res)/min(res.x,res.y),p=(uv-center)/scale;
+vec2 axis=vec2(cos(angle),sin(angle));p-=axis*max(0.,dot(p,axis))*tide*.72;
 float r=max(length(p),.001),a=atan(p.y,p.x);
 vec3 col=vec3(0);
 float opacity=hole*(1.-smoothstep(.222,.231,r))+star*(1.-smoothstep(.15,.16,r));
@@ -49,5 +51,9 @@ if(planet>.001){
    opacity=max(opacity,cover);
  }
 }
+float grabRadius=mix(.46,.29,grip)+planet*.22;
+float arc=exp(-abs(r-grabRadius)*210.)*smoothstep(.25,.85,cos(2.*a-t*.65));
+col+=grip*arc*vec3(.65,.87,1.);
+col+=hole*flare*gold*(exp(-abs(edge)*48.)+.85*disk);
 col=1.-exp(-col*light);
 gl_FragColor=vec4(pow(col,vec3(.81)),clamp(opacity,0.,1.));}
