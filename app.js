@@ -1,3 +1,5 @@
+import {readPose,pairMotion} from './gestures.js';
+import {trackVideo} from './camera.js';
 import { tides } from './tides.js';
 const $=s=>document.querySelector(s),main=$('main'),canvas=$('#sky'),mode=$('#mode'),video=$('video'),aside=$('aside'),bones=$('#bones'),hint=$('#hint');
 const gl=canvas.getContext('webgl',{alpha:false,antialias:false});
@@ -7,7 +9,7 @@ const src=async path=>(await fetch(path)).text(),bg=program('attribute vec2 pos;
 function buffer(data){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return b}
 const backdrop=program('attribute vec2 pos;void main(){gl_Position=vec4(pos,0,1);}',await src('sky.glsl'));
 const quad=buffer([-1,-1,3,-1,-1,3]),seeds=buffer(Array.from({length:180000},Math.random));
-let film=performance.now()/1000,quality=1,dtAvg=.017,last=film,adapt=film,portrait=false,ctx,show=false;
+let film=performance.now()/1000,quality=1,dtAvg=.017,last=film,adapt=film,portrait=innerHeight>innerWidth,ctx,show=false;
 function body(phase,x,y,size,hue=0){
  const weights={star:0,galaxy:0,hole:0,blast:0,planet:0};
  weights[phase]=1;
@@ -22,9 +24,21 @@ function nearestAt(x,y){
  
  return closest;
 }
+const kinds=[
+ {name:'太阳',phase:'star',size:.66}, {name:'月球',phase:'planet',size:.38},
+ {name:'天王星',phase:'planet',size:.55}, {name:'海王星',phase:'planet',size:.57},
+ {name:'火星',phase:'planet',size:.43}, {name:'土星',phase:'planet',size:.62}
+];
+const picker=$('#species');
+for(const [index,kind] of kinds.entries())picker.add(new Option(kind.name,String(index)));
+function bodyName(b){
+ const kind=kinds[b.kind];
+ return kind&&kind.phase===b.phase?kind.name:phases[b.phase];
+}
 function createAt(x,y){
  if(cast.length>=18){hint.textContent='已达 18 个天体，可抓取已有天体继续演化';return}
- active=body('dark',x,y,.42,Math.random());delete active.weights.dark;cast.push(active);event('star');
+ const index=picker.selectedIndex,kind=kinds[index];
+ active=body('dark',x,y,kind.size,0);active.kind=index;delete active.weights.dark;cast.push(active);event(kind.phase);
 }
 function event(p){if(p===active.phase)return;active.phase=p;active.start=performance.now()/1000;if(ctx&&ctx.state==='running'){let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=p==='blast'?180:82;o.frequency.exponentialRampToValueAtTime(30,ctx.currentTime+1.2);g.gain.value=.14;g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+1.5);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+1.5)}}
 const guide=$('#guide'), guideStar=universe[1], toolsButton=$('#tools'), footer=$('footer');
@@ -36,7 +50,10 @@ for(const tab of tabs)tab.onclick=()=>{
  if(mode.value===tab.dataset.mode)return;
  mode.value=tab.dataset.mode;mode.dispatchEvent(new Event('change'));
 };
+const cameraButton=$('#cameraStart');
+cameraButton.onclick=()=>{mode.value='hands';mode.dispatchEvent(new Event('change'))};
 function refreshTabs(){
+ cameraButton.hidden=mode.value!=='mouse';
  for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.mode===mode.value));
  main.classList.toggle('screening',mode.value==='film');
 }
@@ -67,9 +84,8 @@ function updateGuide(){
  guide.style.top='clamp(36px,calc('+((1-target.cy)*50)+'% - 22px),95%)';
  guide.textContent=tidal?'潮汐拉伸':mode.value==='mouse'?'拖向黑洞':'捏住，移向黑洞';
 }
-function layout(){main.classList.toggle("portrait",portrait);const a=portrait?9/16:16/9,w=Math.min(innerWidth,innerHeight*a);main.style.width=w+'px';main.style.height=w/a+'px'}onresize=layout;layout();$('#ratio').onclick=e=>{portrait=!portrait;openTools(false);e.target.textContent=portrait?'9:16':'16:9';layout()};
-$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():main.requestFullscreen();$('#pip').onclick=()=>{show=!show;$('#pip').setAttribute('aria-pressed',String(show));aside.hidden=!video.srcObject||!(show||mode.value==='debug')};
-function point(e){const r=canvas.getBoundingClientRect();return [2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height]}
+function layout(){main.classList.toggle("portrait",portrait);const a=portrait?9/16:16/9,w=Math.min(innerWidth,innerHeight*a);main.style.width=w+'px';main.style.height=w/a+'px'}onresize=layout;layout();$("#ratio").textContent=portrait?"9:16":"16:9";$('#ratio').onclick=e=>{portrait=!portrait;openTools(false);e.target.textContent=portrait?'9:16':'16:9';layout()};
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():main.requestFullscreen();function point(e){const r=canvas.getBoundingClientRect();return [2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height]}
 let held=null,hover=null,lastMove=0,offsetX=0,offsetY=0,field=1;
 function release(){
  if(held && performance.now()-lastMove>130){held.vx=0;held.vy=0}
@@ -95,16 +111,85 @@ canvas.ondblclick=e=>{if(mode.value==='mouse')createAt(...point(e))};
 canvas.onpointermove=e=>{if(mode.value==='mouse'){const pos=point(e);hover=nearestAt(...pos);active.wind=Math.min(1,active.wind+Math.hypot(e.movementX,e.movementY)*.003);drag(...pos)}};
 canvas.onwheel=e=>{if(mode.value==='mouse')active.size=Math.max(.18,Math.min(2,active.size-e.deltaY*.001))};
 onkeydown=e=>{if(manual.open)return;if(e.key.toLowerCase()==='h')main.classList.toggle('clean');if(mode.value==='film'&&e.code==='Space')film=performance.now()/1000;if(mode.value!=='mouse')return;const p=['star','galaxy','blast','hole'][+e.key-1];if(p){if(p==='blast')active.phase='';event(p)}if(e.key==='5'){active.size=.38;event('hole')}if(e.key==='ArrowLeft')active.speed-=.25;if(e.key==='ArrowRight')active.speed+=.25};
-let detector,loading,token=0,stamp=-1,tracked='',candidate='',since=0,cool=0,closed=0,previous=null,handTime=0,count=0;
-mode.onchange=async()=>{refreshTabs();openTools(false);$('#pip').hidden=true;release();hover=null;field=1;const id=++token;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;aside.hidden=true;hint.textContent='';film=performance.now()/1000;if(mode.value==='film'){cast=universe.map(b=>({...b,weights:{...b.weights}}));active=cast.find(b=>b.phase==="hole")||cast[0]}else if(cast!==universe){cast=universe;active=cast.find(b=>b.phase==="hole")||cast[0]}previous=null;closed=0;candidate=tracked='';if(!['hands','debug'].includes(mode.value))return;
-try{hint.textContent='正在启动本地手部追踪…';loading??=(async()=>{const {FilesetResolver,HandLandmarker}=await import('./vendor/vision_bundle.mjs');return HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks('./vendor/wasm'),{baseOptions:{modelAssetPath:'./vendor/hand.task'},runningMode:'VIDEO',numHands:2})})();detector=await loading;if(id!==token)return;let stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});if(id!==token){stream.getTracks().forEach(t=>t.stop());return}video.srcObject=stream;await video.play();if(id!==token)return;$('#pip').hidden=mode.value==='debug';$('#pip').setAttribute('aria-pressed',String(show));aside.hidden=!(show||mode.value==='debug');hint.textContent=''}catch(e){if(id===token){if(!detector)loading=null;mode.value='mouse';await mode.onchange();hint.textContent='摄像头启动失败，已切换鼠标键盘 · '+e.name}}};
+let stopTracking,token=0,tracked='',candidate='',since=0,previous=null,count=0,pair={},lastSeen=-Infinity,lastPair=-Infinity,feedbackUntil=0;
+mode.onchange=async()=>{refreshTabs();openTools(false);release();hover=null;field=1;const id=++token;stopTracking?.();stopTracking=null;count=0;bones.hidden=mode.value!=='debug';$("#finger").hidden=true;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;aside.hidden=true;hint.textContent='';film=performance.now()/1000;if(mode.value==='film'){cast=universe.map(b=>({...b,weights:{...b.weights}}));active=cast.find(b=>b.phase==="hole")||cast[0]}else if(cast!==universe){cast=universe;active=cast.find(b=>b.phase==="hole")||cast[0]}previous=null;pair={};lastSeen=lastPair=-Infinity;feedbackUntil=0;candidate=tracked='';if(!['hands','debug'].includes(mode.value))return;
+async function cameraFailed(error){
+ if(id!==token)return;
+ mode.value='mouse';await mode.onchange();
+ hint.textContent=error.name==='NotAllowedError'?'请允许前置摄像头访问，再点「开启手势」':'摄像头识别中断，可点「开启手势」重试';
+}
+try{
+ hint.textContent='请允许前置摄像头权限';
+ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:480},height:{ideal:360},frameRate:{ideal:20,max:24}},audio:false});
+ if(id!==token){stream.getTracks().forEach(track=>track.stop());return}
+ video.srcObject=stream;aside.hidden=false;
+ video.muted=true;await video.play();if(id!==token)return;
+
+ quality=Math.min(quality,.78);
+ hint.textContent='正在加载手势模型…';
+ stopTracking=trackVideo(video,hands,cameraFailed,msg=>{if(id===token)hint.textContent=msg});
+}catch(error){await cameraFailed(error)}
+};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function hands(t){if(!video.srcObject||video.readyState<2||stamp===video.currentTime||t-handTime<.05)return;handTime=t;stamp=video.currentTime;let hs=detector.detectForVideo(video,performance.now()).landmarks.sort((a,b)=>a[9].x-b[9].x);count=hs.length;let c=bones.getContext('2d');bones.width=video.videoWidth;bones.height=video.videoHeight;if(mode.value==='debug')for(const h of hs){c.strokeStyle='#9ce4e5';for(const chain of [[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[17,0]]){c.beginPath();chain.forEach((i,j)=>c[j?'lineTo':'moveTo'](h[i].x*bones.width,h[i].y*bones.height));c.stroke()}}
-if(!count){release();hover=null;previous=null;closed=0;candidate=tracked='';return}let h=hs[0],p=h[9],span=dist(h[0],p),open=[8,12,16,20].filter(i=>dist(h[i],h[0])>dist(h[i-2],h[0])*1.15).length,g='idle';
-if(count===2){release();hover=null;let b=hs[1][9],d=dist(p,b),a=Math.atan2(b.y-p.y,b.x-p.x);if(d<.19){g='close';if(tracked==='close')closed=t}else if(d>.31&&closed&&t-closed<2){g='hole'}else if(previous?.d){if(d-previous.d>.004)g='expand';if(d-previous.d<-.004||active.size<.55)g='compress';active.speed=Math.max(-3,Math.min(3,active.speed+(a-previous.a)*2));field=Math.max(.62,Math.min(1.4,field-(d-previous.d)*1.2));active.size=Math.max(.28,Math.min(1.7,active.size+(d-previous.d)*2))}previous={d,a}}
-else{if(dist(h[4],h[8])<span*.32){g='pinch';const px=1-2*h[8].x,py=1-2*h[8].y;if(candidate!==g)grip(px,py);drag(px,py)}else {release();hover=nearestAt(1-2*h[8].x,1-2*h[8].y);g=open===0?'blast':open>=3?'star':'idle'}if(previous?.p&&dist(p,previous.p)>.04)active.wind=1;previous={p}}
-if(candidate!==g){candidate=g;since=t}if(t-since>.12&&tracked!==g&&t>cool){tracked=g;if(g==='compress'&&active.size<.72)event('hole');if(['star','blast','hole','expand'].includes(g)){if(g==='blast')active.phase='';if(g==='star')createAt(1-2*p.x,1-2*p.y);else event(g==='expand'?'galaxy':g);cool=t+.65;if(g==='hole')closed=0}}}
-const names=['res','center','t','spin','star','galaxy','hole','blast','planet','hue','tide','angle','reach','rim','flare','grip','depth','age','scale','light','wind'];
+function hands(landmarks,t,dark=false){
+ const hs=landmarks.sort((a,b)=>a[9].x-b[9].x);
+ count=hs.length;
+ const finger=$('#finger');finger.hidden=count!==1;
+ if(count===1){finger.style.left=(100-100*hs[0][8].x)+'%';finger.style.top=(100*hs[0][8].y)+'%'}
+ const aspect=video.videoWidth/video.videoHeight||1;
+ function feedback(message,sticky=false){
+   if(sticky||t>=feedbackUntil)hint.textContent=message;
+   if(sticky)feedbackUntil=t+.85;
+ }
+ if(!count){
+   if(t-lastSeen>.34){release();previous=null;candidate=tracked='';hover=null}
+   if(t-lastPair>.65)pair={};
+   feedback(dark?'光线偏暗 · 请让柔光从正面照亮手掌':'单手比 V 选天体 · 张掌创造');return;
+ }
+ lastSeen=t;
+ if(count===2){
+   release();hover=null;candidate=tracked='';previous=null;
+   if(t-lastPair>.65)pair={};
+   lastPair=t;
+   const motion=pairMotion(pair,hs,aspect,t);
+   active.speed=Math.max(-3,Math.min(3,active.speed+motion.twist*2.6));
+   field=Math.max(.62,Math.min(1.4,field-motion.delta*.9));
+   active.size=Math.max(.28,Math.min(1.7,active.size+motion.delta*1.7));
+   if(motion.action==='summon'||motion.action==='collapse'){
+     event('hole');feedback(motion.action==='summon'?'黑洞已召唤':'天体已坍缩',true);
+   }else if(motion.action==='expand'){
+     event('galaxy');feedback('旋涡星系已形成',true);
+   }else feedback(motion.close?'双掌已合拢 · 再张开召唤黑洞':Math.abs(motion.twist)>.035?'正在旋转星系':'双手已追踪 · 拉开或聚拢');
+   return;
+ }
+ if(t-lastPair<.28)return;
+ const h=hs[0],p=h[9],px=1-2*h[8].x,py=1-2*h[8].y;
+ const pose=readPose(h,aspect,candidate==='pinch');
+ if(previous && dist(p,previous)>.045)active.wind=1;
+ previous=p;
+ if(pose!==candidate){candidate=pose;since=t}
+ if(pose==='pinch'){
+   if(!held)grip(px,py);
+   drag(px,py);tracked='pinch';
+   feedback(held?'已抓住'+bodyName(held):'已捏合 · 移动光圈靠近天体');
+   return;
+ }
+ if(t-since<(pose==='choose'?.20:.075))return;
+ release();hover=nearestAt(px,py);
+ if(pose!==tracked){
+   tracked=pose;
+   if(pose==='choose'){
+     picker.selectedIndex=(picker.selectedIndex+1)%kinds.length;feedback('已选'+kinds[picker.selectedIndex].name+' · 张掌创造',true);
+   }else if(pose==='open'){
+     if(cast.length>=18){feedback('已达 18 个天体',true);return}
+     createAt(1-2*p.x,1-2*p.y);feedback(bodyName(active)+'已诞生',true);
+   }else if(pose==='fist'){
+     active.phase='';event('blast');feedback('超新星已引爆',true);
+   }
+ }
+ feedback(pose==='open'?'已张掌 · 捏合可移动天体':pose==='fist'?'已握拳 · 张掌可再次造星':'食指瞄准天体 · 捏合抓取');
+}
+const names=['res','center','t','spin','star','galaxy','hole','blast','planet','hue','kind','tide','angle','reach','rim','flare','grip','depth','age','scale','light','wind'];
 const programs=[backdrop,bg,pt].map((p,i)=>({p,attr:gl.getAttribLocation(p,i===2?'seed':'pos'),loc:Object.fromEntries(names.map(k=>[k,gl.getUniformLocation(p,k)]))}));
 function draw(index,w,h,x,y,values,count){
  const {p,attr,loc}=programs[index];gl.useProgram(p);gl.uniform2f(loc.res,w,h);gl.uniform2f(loc.center,x,y);
@@ -112,7 +197,7 @@ function draw(index,w,h,x,y,values,count){
  gl.bindBuffer(gl.ARRAY_BUFFER,index===2?seeds:quad);gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,index===2?3:2,gl.FLOAT,false,0,0);
  gl.drawArrays(index===2?gl.POINTS:gl.TRIANGLES,0,count);gl.disableVertexAttribArray(attr);
 }
-function frame(ms){let t=ms/1000,dt=Math.min(.15,t-last);last=t;dtAvg+=.05*(dt-dtAvg);if(t-adapt>2){quality=Math.min(1.35,Math.max(.48,quality+(dtAvg>.023?-.13:dtAvg<.018?.05:0)));adapt=t}hands(t);let light=1,title='',s=t-film;
+function frame(ms){let t=ms/1000,dt=Math.min(.15,t-last);last=t;dtAvg+=.05*(dt-dtAvg);if(t-adapt>2){quality=Math.min(video.srcObject?.active ? .85 : 1.35,Math.max(.48,quality+(dtAvg>.023?-.13:dtAvg<.018?.05:0)));adapt=t}let light=1,title='',s=t-film;
 if(mode.value==='film'){event(s<3?'dark':s<8?'star':s<14?'galaxy':s<19?'blast':'hole');title=s<3?'Genesis':s>27?'CREATE. CONTROL. DESTROY.':'';light=s<3?.015+s*.065:s>26?Math.max(0,(30-s)/4):1;active.size=s<8?.62+Math.min(s,8)*.055:s<14?1+(s-8)*.085:s<19?1.2:1.15;active.x=.25*Math.sin(s*.32);active.y=.14*Math.cos(s*.4)}
 $('#title').textContent=title;$('#title').style.opacity=s<3&&mode.value==='film'?Math.min(1,s):1;const smooth=1-Math.exp(-dt*4);let w=Math.round(main.clientWidth*quality),h=Math.round(main.clientHeight*quality);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
 const unit=Math.min(w,h),lens=cast.reduce((a,b)=>b.weights.hole*b.zoom>a.weights.hole*a.zoom?b:a);
@@ -133,7 +218,7 @@ for(const b of cast){
  b.cx+=(b.x-b.cx)*smooth;b.cy+=(b.y-b.cy)*smooth;b.zoom+=(b.size-b.zoom)*smooth;b.spin+=b.speed*dt;b.wind*=Math.exp(-dt*1.7);
  const camera=mode.value==='film'&&b!==active?1+.16*Math.sin(s*.36+b.size):1;
  const scale=b.zoom*(portrait?.83:1)*camera, px=b.cx*w/unit*camera,py=b.cy*h/unit*camera;
- const vals={...b.weights,t,spin:b.spin,light,wind:b.wind,age:Math.max(0,t-b.start),scale,hue:b.hue,tide:b.tide||0,angle:b.angle||0,reach:(b.reach||0)/scale,rim:(b.rim||0)/scale,flare:b.flare||0,grip:b.capture?0:held===b?1:!held&&hover===b?.5:0};
+ const vals={...b.weights,t,spin:b.spin,light,wind:b.wind,age:Math.max(0,t-b.start),scale,kind:b.kind??-1,hue:b.hue,tide:b.tide||0,angle:b.angle||0,reach:(b.reach||0)/scale,rim:(b.rim||0)/scale,flare:b.flare||0,grip:b.capture?0:held===b?1:!held&&hover===b?.5:0};
  const radius=scale*(b.weights.blast>.01?Math.max(2,vals.age*.5+.4):2.6)*unit/2;
  const left=Math.max(0,Math.floor(w/2+px*unit/2-radius)),bottom=Math.max(0,Math.floor(h/2+py*unit/2-radius));
  gl.enable(gl.SCISSOR_TEST);gl.scissor(left,bottom,Math.max(0,Math.ceil(w/2+px*unit/2+radius)-left),Math.max(0,Math.ceil(h/2+py*unit/2+radius)-bottom));
@@ -144,6 +229,6 @@ for(const b of cast){
 updateGuide();
 const caption='当前焦点  /  '+cast.length+' 个天体';
 if($('#selection').textContent!==caption)$('#selection').textContent=caption;
-const name=phases[active.phase]||'星空';
+const name=bodyName(active)||'星空';
 if($('#subjectName').textContent!==name)$('#subjectName').textContent=name;
 $('pre').textContent=mode.value==='debug'?Math.round(1/dtAvg)+' FPS · '+w+'×'+h+'\n'+count+' hands · '+tracked:'';requestAnimationFrame(frame)}requestAnimationFrame(frame);

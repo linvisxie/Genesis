@@ -4,6 +4,7 @@ uniform float t,spin,star,galaxy,hole,blast,age,scale,light,wind,planet,hue;
 float hash(vec2 p){return fract(sin(dot(mod(p,1300.),vec2(127.1,311.7)))*43758.54);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float fog(vec2 p){return .53*n(p)+.27*n(p*2.1)+.13*n(p*4.4)+.07*n(p*9.1);}
+uniform float kind;
 uniform float tide,angle,flare,grip;
 void main(){vec2 uv=(2.*gl_FragCoord.xy-res)/min(res.x,res.y),p=(uv-center)/scale;
 vec2 axis=vec2(cos(angle),sin(angle));p-=axis*max(0.,dot(p,axis))*tide*.72;
@@ -23,6 +24,10 @@ col*=1.-hole*(1.-smoothstep(-.008,.003,edge));
 col+=hole*gold*(exp(-abs(edge)*205.)*1.9+exp(-abs(bend)*42.)*(.4+.7*dust)+disk*5.*smoothstep(.18,.25,dr)*max(step(0.,-q.y),smoothstep(.22,.25,r)));
 float surface=sqrt(max(0.,1.-r*r/.024));float fire=fog(p*27.+vec2(t*.24,surface*5.));
 col+=star*mix(gold,vec3(.38,.72,1.),hue)*(exp(-r*7.)*1.4+exp(-abs(r-.155)*95.)+step(r,.155)*(.8+2.*fire+surface));
+if(kind==0. && star>.001){
+ float filament=fog(vec2(cos(a),sin(a))*10.+vec2(r*19.-t*.24,0.));
+ col+=star*vec3(1.,.30,.045)*exp(-abs(r-.165)*mix(16.,76.,filament))*(.3+filament);
+}
 float wave=age*.48;col+=blast*gold*(exp(-abs(r-wave)*47.)*2.+exp(-r*2.)*exp(-age*2.)*6.)*(.6+fog(p*13.));
 
 if(planet>.001){
@@ -37,13 +42,36 @@ if(planet>.001){
  float ring= smoothstep(.50,.54,rings)*(1.-smoothstep(.86,.90,rings))*(.62+.23*sin(rings*166.)+.15*sin(rings*426.));
  ring*=1.-.86*exp(-abs(rings-.74)*140.);
  ring*=max(1.-face,step(q.y,0.));
+ // Rotating spherical surface coordinates for markings fixed to the globe.
+ float lon=atan(normal.x,normal.z)+t*.035;
+ vec2 ground=vec2(lon,asin(clamp(normal.y,-1.,1.)));
+ if(kind==1.){
+   vec2 cell=ground*7.;
+   vec2 offset=fract(cell)-.5-(vec2(hash(floor(cell)),hash(floor(cell)+31.))-.5)*.38;
+   float crater=length(offset),rimRadius=.09+.18*hash(floor(cell)+11.);
+   float relief=.13*exp(-abs(crater-rimRadius)*58.)-.12*(1.-smoothstep(.0,rimRadius,crater));
+   float tone=.21+.49*fog(ground*5.)+relief+.12*n(ground*120.);
+   bands=vec3(tone)*vec3(1.,.98,.94);ring=0.;
+ }else if(kind==2.){
+   bands=mix(vec3(.22,.66,.70),vec3(.66,.90,.85),.48+.28*normal.x+.08*band);
+   vec2 tilted=mat2(.40,-.916,.916,.40)*p;
+   float orbitR=length(vec2(tilted.x,tilted.y/.36));
+   ring=.24*exp(-abs(orbitR-.64)*160.)*max(1.-face,step(tilted.y,0.));
+ }else if(kind==3.){
+   bands=mix(vec3(.035,.09,.45),vec3(.13,.51,.92),.5+.28*band+.17*fog(ground*9.));
+   vec2 vortex=vec2(atan(sin(lon-.5),cos(lon-.5))*2.8,(ground.y+.28)*8.);
+   bands*=1.-.68*exp(-dot(vortex,vortex));ring=0.;
+ }else if(kind==4.){
+   bands=mix(vec3(.35,.10,.045),vec3(.88,.42,.15),fog(ground*7.)+.15*n(ground*45.));
+   bands=mix(bands,vec3(.81,.76,.68),smoothstep(.88,.98,abs(normal.y)));ring=0.;
+ }
  col+=planet*(face*(bands*(.035+lit*1.4)+vec3(.44,.64,.8)*pow(1.-depth,4.)*(.1+lit))+ring*vec3(.8,.67,.51));
  opacity=max(opacity,planet*max(face,ring));
  // An inclined satellite orbit carries the moon behind and across the rings.
  float orbit=t*.16+.8;
  vec2 moon=p-vec2(.99*cos(orbit),.38*sin(orbit)+.16*cos(orbit));
  float mr=length(moon)/.065;
- if(mr<1. && (sin(orbit)<0. || (face<.01 && ring<.01))){
+ if((kind<0.||kind==5.) && mr<1. && (sin(orbit)<0. || (face<.01 && ring<.01))){
    vec3 mn=vec3(moon/.065,sqrt(max(0.,1.-mr*mr)));
    float sunlight=max(0.,dot(mn,normalize(vec3(-.72,.50,.38))));
    float cover=planet*(1.-smoothstep(.92,1.,mr));

@@ -57,3 +57,15 @@ dl{display:grid;grid-template-columns:auto 1fr;margin:18px 0 0}dt,dd{font-size:1
 .portrait .signature b{font-size:clamp(28px,8cqw,56px)}
 @container(max-width:480px){main:not(.portrait) #modeTabs button{padding:5px;font-size:11px}.strip button{min-width:27px;padding:0 5px}.subject{bottom:20%}}
 main:not(.portrait) .subject{left:auto;right:4%;text-align:right}
+.entry{display:flex;align-items:center;gap:10px;pointer-events:auto}#cameraStart{padding:9px 15px;background:#e3cba9;color:#191815;border:0;font-size:14px}
+#finger{position:absolute;width:18px;height:18px;margin:-9px;border:1px solid #fff0cc;box-shadow:0 0 0 2px #15151a80;border-radius:50%;pointer-events:none}
+.clean #finger{display:none}
+aside.feed-only{width:2px;height:2px;opacity:.01;pointer-events:none}
+
+/* Keep the live source decoding on WebKit without presenting camera pixels. */
+main aside{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;clip-path:inset(100%)}
+
+.catalog{position:absolute;left:4%;top:17%;display:flex;align-items:center;gap:9px;padding:3px 9px 3px 12px;border:1px solid #c9b68a55;border-radius:22px;background:#10151cd9;color:#dfc9a6;font-size:12px}
+.catalog select{font:inherit;color:#fff1d9;padding:6px 2px;border:0;background:#11151c}
+.clean .catalog,.screening .catalog{display:none}
+.portrait .catalog{top:13%}

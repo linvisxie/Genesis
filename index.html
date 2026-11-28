@@ -6,14 +6,15 @@
 <canvas id="sky" aria-label="交互宇宙"></canvas>
 <header>
 <div class="signature"><i class="orbit-mark" aria-hidden="true"></i><b>Genesis</b><span>创世</span></div>
-<button class="help-trigger" id="help" title="操作指南" aria-label="打开操作指南">?</button>
+<div class="entry"><button id="cameraStart">开启手势</button><button class="help-trigger" id="help" title="操作指南" aria-label="打开操作指南">?</button></div>
 </header>
+<label class="catalog"><span>创造天体</span><select id="species" aria-label="选择要创造的天体"></select></label>
 <div class="subject"><small id="selection"></small><strong id="subjectName"></strong></div>
 <dialog id="manual" aria-labelledby="manualTitle"><form method="dialog">
 <div class="manual-head"><h2 id="manualTitle">操作指南</h2><button aria-label="关闭操作指南">×</button></div>
-<dl><dt>创造恒星</dt><dd>双击空处，或张开单掌</dd><dt>移动天体</dt><dd>按住拖动，或双指捏合</dd><dt>潮汐撕裂</dt><dd>将恒星缓缓移向黑洞</dd><dt>切换形态</dt><dd>键盘 1 至 5</dd><dt>纯净录制</dt><dd>按 H 隐藏或恢复界面</dd><dt>重播电影</dt><dd>电影模式下按空格</dd></dl>
+<dl><dt>选择天体</dt><dd>点选天体，或比 V 切换下一种。放下再比可继续切换。</dd><dt>创造天体</dt><dd>张开单掌，或双击空处</dd><dt>移动天体</dt><dd>按住拖动，或双指捏合</dd><dt>潮汐撕裂</dt><dd>将恒星缓缓移向黑洞</dd><dt>双手演化</dt><dd>拉开形成星系，转动双手改变自旋，向内聚拢压缩</dd><dt>引爆与吞噬</dt><dd>握拳引爆，双掌合拢再张开召唤黑洞</dd><dt>切换形态</dt><dd>键盘 1 至 5</dd><dt>纯净录制</dt><dd>按 H 隐藏或恢复界面</dd><dt>重播电影</dt><dd>电影模式下按空格</dd></dl><a style="color:#e3cba9" href="./gesture-manual.png" target="_blank" rel="noopener">查看完整手势说明图</a>
 </form></dialog>
-<div id="guide"></div><div id="title"></div>
+<div id="finger" hidden></div><div id="guide"></div><div id="title"></div>
 <aside hidden><video muted playsinline></video><canvas id="bones"></canvas></aside>
 <pre></pre><div id="hint" role="status"></div>
 <footer>
@@ -23,7 +24,6 @@
 <label class="mode"><i aria-hidden="true">◈</i><select id="mode" aria-label="交互模式"><option value="mouse">鼠标键盘</option><option value="film">电影演示</option><option value="hands">实时手势</option><option value="debug">识别调试</option></select><span aria-hidden="true">⌃</span></label>
 <div class="strip">
 <button id="ratio" title="切换画幅" aria-label="切换画幅">16:9</button>
-<button id="pip" title="摄像头画中画" aria-label="摄像头画中画" aria-pressed="false" hidden>▣</button>
 <button id="sound" title="程序化音效" aria-label="程序化音效" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
 <button id="full" title="切换全屏" aria-label="切换全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg></button>
 </div></div></footer></main><script type="module" src="./app.js"></script></body></html>
