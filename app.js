@@ -1,4 +1,4 @@
-import {readPose,pairMotion} from './gestures.js';
+import {readPose,confirmPose,controlHands,pairMotion} from './gestures.js';
 import {trackVideo} from './camera.js';
 import { tides } from './tides.js';
 const $=s=>document.querySelector(s),main=$('main'),canvas=$('#sky'),mode=$('#mode'),video=$('video'),aside=$('aside'),bones=$('#bones'),hint=$('#hint');
@@ -56,6 +56,7 @@ function refreshTabs(){
  cameraButton.hidden=mode.value!=='mouse';
  for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.mode===mode.value));
  main.classList.toggle('screening',mode.value==='film');
+ main.classList.toggle('tracking',mode.value==='hands'||mode.value==='debug');
 }
 refreshTabs();
 function openTools(open){
@@ -87,32 +88,38 @@ function updateGuide(){
 function layout(){main.classList.toggle("portrait",portrait);const a=portrait?9/16:16/9,w=Math.min(innerWidth,innerHeight*a);main.style.width=w+'px';main.style.height=w/a+'px'}onresize=layout;layout();$("#ratio").textContent=portrait?"9:16":"16:9";$('#ratio').onclick=e=>{portrait=!portrait;openTools(false);e.target.textContent=portrait?'9:16':'16:9';layout()};
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():main.requestFullscreen();function point(e){const r=canvas.getBoundingClientRect();return [2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height]}
 let held=null,hover=null,lastMove=0,offsetX=0,offsetY=0,field=1;
-function release(){
- if(held && performance.now()-lastMove>130){held.vx=0;held.vy=0}
+function release(at=performance.now()){
+ if(held && at-lastMove>130){held.vx=0;held.vy=0}
  held=null;
 }
-function grip(x,y){
- release();held=nearestAt(x,y);
+function grip(x,y,target=nearestAt(x,y),at=performance.now()){
+ release();held=target;
  if(!held||held.capture){held=null;return}
- if(held===guideStar)introduced=true;active=held;offsetX=held.cx-x;offsetY=held.cy-y;held.vx=held.vy=0;lastMove=performance.now();
+ if(held===guideStar)introduced=true;active=held;offsetX=held.cx-x;offsetY=held.cy-y;held.vx=held.vy=0;lastMove=at;
 }
-function drag(x,y){
+function drag(x,y,now=performance.now()){
  if(!held||held.capture)return;
- const now=performance.now(),dt=Math.max(.016,(now-lastMove)/1000);
+ const dt=Math.max(.016,(now-lastMove)/1000);
  x=Math.max(-.98,Math.min(.98,x+offsetX));y=Math.max(-.98,Math.min(.98,y+offsetY));
  held.vx=.45*held.vx+.55*Math.max(-1,Math.min(1,(x-held.x)/dt));
  held.vy=.45*held.vy+.55*Math.max(-1,Math.min(1,(y-held.y)/dt));
  held.x=x;held.y=y;lastMove=now;
 }
 canvas.onpointerdown=e=>{if(mode.value==='mouse'){grip(...point(e));canvas.setPointerCapture(e.pointerId)}};
-canvas.onpointerup=canvas.onpointercancel=release;
+canvas.onpointerup=canvas.onpointercancel=()=>release();
 canvas.onpointerleave=()=>hover=null;
 canvas.ondblclick=e=>{if(mode.value==='mouse')createAt(...point(e))};
 canvas.onpointermove=e=>{if(mode.value==='mouse'){const pos=point(e);hover=nearestAt(...pos);active.wind=Math.min(1,active.wind+Math.hypot(e.movementX,e.movementY)*.003);drag(...pos)}};
 canvas.onwheel=e=>{if(mode.value==='mouse')active.size=Math.max(.18,Math.min(2,active.size-e.deltaY*.001))};
 onkeydown=e=>{if(manual.open)return;if(e.key.toLowerCase()==='h')main.classList.toggle('clean');if(mode.value==='film'&&e.code==='Space')film=performance.now()/1000;if(mode.value!=='mouse')return;const p=['star','galaxy','blast','hole'][+e.key-1];if(p){if(p==='blast')active.phase='';event(p)}if(e.key==='5'){active.size=.38;event('hole')}if(e.key==='ArrowLeft')active.speed-=.25;if(e.key==='ArrowRight')active.speed+=.25};
-let stopTracking,token=0,tracked='',candidate='',since=0,previous=null,count=0,pair={},lastSeen=-Infinity,lastPair=-Infinity,feedbackUntil=0;
-mode.onchange=async()=>{refreshTabs();openTools(false);release();hover=null;field=1;const id=++token;stopTracking?.();stopTracking=null;count=0;bones.hidden=mode.value!=='debug';$("#finger").hidden=true;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;aside.hidden=true;hint.textContent='';film=performance.now()/1000;if(mode.value==='film'){cast=universe.map(b=>({...b,weights:{...b.weights}}));active=cast.find(b=>b.phase==="hole")||cast[0]}else if(cast!==universe){cast=universe;active=cast.find(b=>b.phase==="hole")||cast[0]}previous=null;pair={};lastSeen=lastPair=-Infinity;feedbackUntil=0;candidate=tracked='';if(!['hands','debug'].includes(mode.value))return;
+let stopTracking,token=0,count=0,tracked='',poseState={},previous=null,cursor=null,pair={};
+let lastSeen=-Infinity,lastPair=-Infinity,feedbackUntil=0,suppressOpen=false;
+let aimedAt=null,aimTime=-Infinity,routing={},releaseStarted=null;
+function resetSingle(){
+ release();releaseStarted=null;hover=null;aimedAt=null;previous=null;cursor=null;
+ poseState={};tracked='';
+}
+mode.onchange=async()=>{refreshTabs();openTools(false);release();hover=null;field=1;const id=++token;stopTracking?.();stopTracking=null;count=0;bones.hidden=mode.value!=='debug';$("#finger").hidden=true;$("#palms").hidden=true;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;aside.hidden=true;hint.textContent='';film=performance.now()/1000;if(mode.value==='film'){cast=universe.map(b=>({...b,weights:{...b.weights}}));active=cast.find(b=>b.phase==="hole")||cast[0]}else if(cast!==universe){cast=universe;active=cast.find(b=>b.phase==="hole")||cast[0]}resetSingle();pair={};lastSeen=lastPair=-Infinity;feedbackUntil=0;suppressOpen=false;routing={};if(!['hands','debug'].includes(mode.value))return;
 async function cameraFailed(error){
  if(id!==token)return;
  mode.value='mouse';await mode.onchange();
@@ -131,63 +138,130 @@ try{
 }catch(error){await cameraFailed(error)}
 };
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+// Keep precision at the centre. Reach the outer sky while fingertips and wrist
+// still have a margin inside the camera frame.
+function handAxis(normalized){
+ const value=1-2*normalized, magnitude=Math.abs(value);
+ return Math.sign(value)*Math.min(.99,magnitude+.45*Math.max(0,magnitude-.45));
+}
+// These counters stay in the browser and are shown only in debug mode.
+let lastSample=0, samplePeriod=0, processingMs=0;
+const poseNames={open:'张掌',fist:'握拳',choose:'V 字',pinch:'捏合',aim:'瞄准'};
 function hands(landmarks,t,dark=false){
+ if(mode.value==='debug'){
+   const elapsed=t-lastSample;
+   if(elapsed>0 && elapsed<1)samplePeriod=samplePeriod ? .8*samplePeriod+.2*elapsed : elapsed;
+   else samplePeriod=0;
+   processingMs=Math.max(0,Math.round(performance.now()-1000*t));
+   lastSample=t;
+ }
  const hs=landmarks.sort((a,b)=>a[9].x-b[9].x);
  count=hs.length;
- const finger=$('#finger');finger.hidden=count!==1;
- if(count===1){finger.style.left=(100-100*hs[0][8].x)+'%';finger.style.top=(100*hs[0][8].y)+'%'}
+ const finger=$('#finger');
+ const palms=$('#palms');
  const aspect=video.videoWidth/video.videoHeight||1;
  function feedback(message,sticky=false){
    if(sticky||t>=feedbackUntil)hint.textContent=message;
    if(sticky)feedbackUntil=t+.85;
  }
+ const gap=t-lastSeen;
+ // Brief occlusion is common when the palms meet. Keep an already-confirmed
+ // close coherent for its two-second gesture window, even if only one palm is visible.
+ const closingPair=pair.armedUntil>t;
+ if(gap>.85 && !closingPair){resetSingle();suppressOpen=false;pair={};routing={}}
+ const control=controlHands(routing,hs,aspect,t,closingPair);
+ finger.hidden=control.mode!=='single';palms.hidden=control.mode!=='pair';
  if(!count){
-   if(t-lastSeen>.34){release();previous=null;candidate=tracked='';hover=null}
-   if(t-lastPair>.65)pair={};
-   feedback(dark?'光线偏暗 · 请让柔光从正面照亮手掌':'单手比 V 选天体 · 张掌创造');return;
+   if(gap>.24){release();releaseStarted=null;hover=null;aimedAt=null;cursor=null;previous=null}
+   feedback(dark?'光线偏暗 · 请让柔光从正面照亮手掌':closingPair?'双掌已合拢 · 请重新张开':'让手掌和手腕一起入镜');return;
  }
  lastSeen=t;
- if(count===2){
-   release();hover=null;candidate=tracked='';previous=null;
-   if(t-lastPair>.65)pair={};
+ if(control.mode==='waiting'||control.mode==='pending'){
+   if(control.mode==='waiting'){resetSingle();suppressOpen=true}
+   feedback(closingPair?'双掌已合拢 · 请重新张开':control.mode==='waiting'?'双掌张开进入双手模式，或只留一只手':'正在确认手势');return;
+ }
+ if(control.mode==='pair'){
+   palms.style.setProperty('--lx',((1+handAxis(hs[0][9].x))*50)+'%');
+   palms.style.setProperty('--ly',((1-handAxis(hs[0][9].y))*50)+'%');
+   palms.style.setProperty('--rx',((1+handAxis(hs[1][9].x))*50)+'%');
+   palms.style.setProperty('--ry',((1-handAxis(hs[1][9].y))*50)+'%');
+   resetSingle();suppressOpen=true;
+   if(t-lastPair>.65 && !closingPair)pair={};
    lastPair=t;
    const motion=pairMotion(pair,hs,aspect,t);
    active.speed=Math.max(-3,Math.min(3,active.speed+motion.twist*2.6));
    field=Math.max(.62,Math.min(1.4,field-motion.delta*.9));
    active.size=Math.max(.28,Math.min(1.7,active.size+motion.delta*1.7));
    if(motion.action==='summon'||motion.action==='collapse'){
-     event('hole');feedback(motion.action==='summon'?'黑洞已召唤':'天体已坍缩',true);
+     event('hole');active.flare=motion.action==='summon'?2.4:1.1;
+     feedback(motion.action==='summon'?'黑洞已召唤':'天体已坍缩',true);
    }else if(motion.action==='expand'){
      event('galaxy');feedback('旋涡星系已形成',true);
    }else feedback(motion.close?'双掌已合拢 · 再张开召唤黑洞':Math.abs(motion.twist)>.035?'正在旋转星系':'双手已追踪 · 拉开或聚拢');
    return;
  }
- if(t-lastPair<.28)return;
- const h=hs[0],p=h[9],px=1-2*h[8].x,py=1-2*h[8].y;
- const pose=readPose(h,aspect,candidate==='pinch');
- if(previous && dist(p,previous)>.045)active.wind=1;
+ const h=control.hand,p=h[9];
+ const rawX=handAxis(h[8].x),rawY=handAxis(h[8].y);
+ if(!cursor || gap>.28)cursor={x:rawX,y:rawY};
+ else{
+   const travel=Math.hypot((rawX-cursor.x)*aspect,rawY-cursor.y);
+   const tau=.065/(1+travel*8);
+   const alpha=1-Math.exp(-Math.max(.001,gap)/tau);
+   cursor.x+=(rawX-cursor.x)*alpha;cursor.y+=(rawY-cursor.y)*alpha;
+ }
+ const {x:px,y:py}=cursor;
+ finger.style.left=(px+1)*50+'%';finger.style.top=(1-py)*50+'%';
+ const raw=readPose(h,aspect,poseState.pose==='pinch');
+ const prior=poseState.pose;
+ const result=confirmPose(poseState,raw,t);
+ if(previous && gap<.26 && dist(p,previous)>Math.max(.035,gap*.53))active.wind=1;
  previous=p;
- if(pose!==candidate){candidate=pose;since=t}
- if(pose==='pinch'){
-   if(!held)grip(px,py);
-   drag(px,py);tracked='pinch';
-   feedback(held?'已抓住'+bodyName(held):'已捏合 · 移动光圈靠近天体');
+ if(!held && raw!=='pinch'){
+   hover=nearestAt(px,py);
+   if(hover){aimedAt=hover;aimTime=t}
+ }
+ if(raw==='pinch' && result.pose==='pinch'){
+   if(!held){
+     const unit=Math.min(main.clientWidth,main.clientHeight);
+     const hit=nearestAt(px,py);
+     const offset=aimedAt?Math.hypot((aimedAt.cx-px)*main.clientWidth/unit,(aimedAt.cy-py)*main.clientHeight/unit):Infinity;
+     const useAim=result.changed && aimedAt && poseState.since-aimTime<.28 && cast.includes(aimedAt) && offset<Math.max(.24,aimedAt.zoom*.72);
+     grip(px,py,useAim?aimedAt:hit,t*1000);
+   }
+   releaseStarted=null;
+   if(held){suppressOpen=true;drag(px,py,t*1000)}
+   tracked='pinch';
+   finger.dataset.state=held?'locked':'aim';
+   feedback(held?'已抓住'+bodyName(held):'已捏合 · 移动光圈靠近天体');return;
+ }
+ if(held)releaseStarted??=t*1000;
+ finger.dataset.state=held?'locked':hover?'target':'aim';
+ if(!result.pose || result.pose!==raw){
+   if(!result.pose||raw==='choose'||raw==='fist')feedback(
+     raw==='choose'?'保持 V 字 · 切换天体':raw==='fist'?'握拳确认中':
+     raw==='open'?'张掌确认中':'移动食指瞄准天体');
    return;
  }
- if(t-since<(pose==='choose'?.20:.075))return;
- release();hover=nearestAt(px,py);
- if(pose!==tracked){
-   tracked=pose;
-   if(pose==='choose'){
-     picker.selectedIndex=(picker.selectedIndex+1)%kinds.length;feedback('已选'+kinds[picker.selectedIndex].name+' · 张掌创造',true);
-   }else if(pose==='open'){
+ if(prior==='pinch' && result.changed){release(releaseStarted??t*1000);releaseStarted=null}
+ finger.dataset.state=hover?'target':'aim';
+ tracked=raw;
+ if(raw==='aim'||raw==='choose'||raw==='fist')suppressOpen=false;
+ if(result.changed){
+   if(raw==='choose'){
+     picker.selectedIndex=(picker.selectedIndex+1)%kinds.length;
+     feedback('已选'+kinds[picker.selectedIndex].name+' · 张掌创造',true);
+   }else if(raw==='open' && !suppressOpen){
      if(cast.length>=18){feedback('已达 18 个天体',true);return}
-     createAt(1-2*p.x,1-2*p.y);feedback(bodyName(active)+'已诞生',true);
-   }else if(pose==='fist'){
+     createAt(handAxis(p.x),handAxis(p.y));feedback(bodyName(active)+'已诞生',true);
+   }else if(raw==='fist'){
      active.phase='';event('blast');feedback('超新星已引爆',true);
    }
  }
- feedback(pose==='open'?'已张掌 · 捏合可移动天体':pose==='fist'?'已握拳 · 张掌可再次造星':'食指瞄准天体 · 捏合抓取');
+ if(raw==='open' && suppressOpen)feedback('伸出食指瞄准 · 再张掌创造');
+ else if(raw==='open')feedback('已张掌 · 捏合可移动天体');
+ else if(raw==='fist')feedback('已握拳 · 张掌可再次造星');
+ else if(raw==='choose')feedback('已选'+kinds[picker.selectedIndex].name+' · 张掌创造');
+ else feedback(hover?'已瞄准'+bodyName(hover)+' · 捏合抓取':'食指瞄准天体 · 捏合抓取');
 }
 const names=['res','center','t','spin','star','galaxy','hole','blast','planet','hue','kind','tide','angle','reach','rim','flare','grip','depth','age','scale','light','wind'];
 const programs=[backdrop,bg,pt].map((p,i)=>({p,attr:gl.getAttribLocation(p,i===2?'seed':'pos'),loc:Object.fromEntries(names.map(k=>[k,gl.getUniformLocation(p,k)]))}));
@@ -215,7 +289,8 @@ gl.enable(gl.BLEND);
 for(const b of cast){
  for(const k in b.weights)b.weights[k]+=((b.phase===k?1:0)-b.weights[k])*smooth;
  if(b!==held&&!b.capture){b.x=Math.max(-.98,Math.min(.98,b.x+b.vx*dt));b.y=Math.max(-.98,Math.min(.98,b.y+b.vy*dt));b.vx*=Math.exp(-dt*3);b.vy*=Math.exp(-dt*3)}
- b.cx+=(b.x-b.cx)*smooth;b.cy+=(b.y-b.cy)*smooth;b.zoom+=(b.size-b.zoom)*smooth;b.spin+=b.speed*dt;b.wind*=Math.exp(-dt*1.7);
+ const follow=b===held && video.srcObject?1-Math.exp(-dt*23):smooth;
+ b.cx+=(b.x-b.cx)*follow;b.cy+=(b.y-b.cy)*follow;b.zoom+=(b.size-b.zoom)*smooth;b.spin+=b.speed*dt;b.wind*=Math.exp(-dt*1.7);
  const camera=mode.value==='film'&&b!==active?1+.16*Math.sin(s*.36+b.size):1;
  const scale=b.zoom*(portrait?.83:1)*camera, px=b.cx*w/unit*camera,py=b.cy*h/unit*camera;
  const vals={...b.weights,t,spin:b.spin,light,wind:b.wind,age:Math.max(0,t-b.start),scale,kind:b.kind??-1,hue:b.hue,tide:b.tide||0,angle:b.angle||0,reach:(b.reach||0)/scale,rim:(b.rim||0)/scale,flare:b.flare||0,grip:b.capture?0:held===b?1:!held&&hover===b?.5:0};
@@ -231,4 +306,10 @@ const caption='当前焦点  /  '+cast.length+' 个天体';
 if($('#selection').textContent!==caption)$('#selection').textContent=caption;
 const name=bodyName(active)||'星空';
 if($('#subjectName').textContent!==name)$('#subjectName').textContent=name;
-$('pre').textContent=mode.value==='debug'?Math.round(1/dtAvg)+' FPS · '+w+'×'+h+'\n'+count+' hands · '+tracked:'';requestAnimationFrame(frame)}requestAnimationFrame(frame);
+if(mode.value==='debug'){
+ const frequency=t-lastSample<1 && samplePeriod>0 ? Math.round(1/samplePeriod) : 0;
+ $('pre').textContent='画面 '+Math.round(1/dtAvg)+' FPS · '+w+'×'+h+
+   '\n识别 '+frequency+' 次/秒 · 取帧至结果 '+processingMs+' ms'+
+   '\n入镜 '+count+' 只手 · '+(routing.paired?'双掌联动':poseNames[tracked]||'等待手势');
+}else if($('pre').textContent)$('pre').textContent='';
+requestAnimationFrame(frame)}requestAnimationFrame(frame);

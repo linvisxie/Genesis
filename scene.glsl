@@ -12,24 +12,34 @@ float r=max(length(p),.001),a=atan(p.y,p.x);
 vec3 col=vec3(0);
 float opacity=hole*(1.-smoothstep(.222,.231,r))+star*(1.-smoothstep(.15,.16,r));
 vec2 q=mat2(.974,-.225,.225,.974)*p;
+vec3 gold=vec3(1.,.52,.18),ice=vec3(.38,.54,1.);
+if(planet>.999 && star+hole+galaxy+blast<.00001 && r>1.2){
+ gl_FragColor=vec4(0.);return;
+}
+if(hole+galaxy>.00001){
 vec2 disc=vec2(q.x,q.y/mix(.39,.14,hole));float dr=max(length(disc),.001),an=atan(disc.y,disc.x);
 float arms=.5+.5*cos(an*3.-dr*11.+spin+2.*fog(disc*5.));
 float dust=fog(vec2(dr*34.,sin(an+spin*.15)*7.))+n(disc*140.)*.22;
 float disk=exp(-dr*2.3)*smoothstep(.04,.22,dr)*pow(dust,2.)*(.2+2.8*arms*arms);
-vec3 gold=vec3(1.,.52,.18),ice=vec3(.38,.54,1.);
 col+=galaxy*disk*mix(gold,ice,smoothstep(.22,.87,dr))*3.;
 float rim=.23,edge=r-rim;
 float bend=length(vec2(q.x,q.y*1.15))-.25;
 col*=1.-hole*(1.-smoothstep(-.008,.003,edge));
 col+=hole*gold*(exp(-abs(edge)*205.)*1.9+exp(-abs(bend)*42.)*(.4+.7*dust)+disk*5.*smoothstep(.18,.25,dr)*max(step(0.,-q.y),smoothstep(.22,.25,r)));
+col+=hole*flare*gold*(exp(-abs(edge)*48.)+.85*disk);
+}
+if(star>.00001){
 float surface=sqrt(max(0.,1.-r*r/.024));float fire=fog(p*27.+vec2(t*.24,surface*5.));
 col+=star*mix(gold,vec3(.38,.72,1.),hue)*(exp(-r*7.)*1.4+exp(-abs(r-.155)*95.)+step(r,.155)*(.8+2.*fire+surface));
 if(kind==0. && star>.001){
  float filament=fog(vec2(cos(a),sin(a))*10.+vec2(r*19.-t*.24,0.));
  col+=star*vec3(1.,.30,.045)*exp(-abs(r-.165)*mix(16.,76.,filament))*(.3+filament);
 }
+}
+if(blast>.00001){
 float wave=age*.48;col+=blast*gold*(exp(-abs(r-wave)*47.)*2.+exp(-r*2.)*exp(-age*2.)*6.)*(.6+fog(p*13.));
 
+}
 if(planet>.001){
  vec2 sphere=p/.4;
  float depth=sqrt(max(0.,1.-dot(sphere,sphere)));
@@ -82,6 +92,6 @@ if(planet>.001){
 float grabRadius=mix(.46,.29,grip)+planet*.22;
 float arc=exp(-abs(r-grabRadius)*210.)*smoothstep(.25,.85,cos(2.*a-t*.65));
 col+=grip*arc*mix(vec3(.65,.87,1.),vec3(1.,.63,.23),smoothstep(.12,.75,tide));
-col+=hole*flare*gold*(exp(-abs(edge)*48.)+.85*disk);
+
 col=1.-exp(-col*light);
 gl_FragColor=vec4(pow(col,vec3(.81)),clamp(opacity,0.,1.));}

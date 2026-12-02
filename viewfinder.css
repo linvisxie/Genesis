@@ -69,3 +69,19 @@ main aside{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;o
 .catalog select{font:inherit;color:#fff1d9;padding:6px 2px;border:0;background:#11151c}
 .clean .catalog,.screening .catalog{display:none}
 .portrait .catalog{top:13%}
+
+/* Target acquisition and grip confirmation use different silhouettes. */
+#finger{transition:transform 90ms ease,background-color 90ms ease,border-color 90ms ease}
+#finger[data-state="target"]{border:2px solid #c5eeff;box-shadow:0 0 0 2px #0c1526a8,0 0 9px #9cd9ff88}
+#finger[data-state="locked"]{transform:scale(.78);border:2px solid #ffdc99;background:#f0bd7180;box-shadow:0 0 0 3px #20170bd9}
+#finger[data-state="locked"]::after{content:"";position:absolute;inset:4px;background:#fff1d0;border-radius:50%}
+
+#palms{position:absolute;inset:0;pointer-events:none}
+#palms::before,#palms::after{content:"";position:absolute;width:16px;height:16px;transform:translate(-50%,-50%);border:1px solid #cfecf3;border-radius:50%;box-shadow:0 0 0 1px #101720b3}
+#palms::before{left:var(--lx);top:var(--ly)}
+#palms::after{left:var(--rx);top:var(--ry)}
+.clean #palms{display:none}
+
+.tracking #hint:not(:empty){width:max-content;max-width:60%;left:4%;bottom:13%;text-align:left;padding:5px 10px;border-radius:4px;background:#0c111ccd;color:#f4ead9}
+.portrait.tracking #hint:not(:empty){top:calc(13% + 44px);bottom:auto;max-width:92%}
+.portrait.tracking pre:not(:empty){top:calc(13% + 73px);margin:6px 0;padding:5px 8px;background:#0c111ccd;color:#dce6e8;border-radius:3px}
