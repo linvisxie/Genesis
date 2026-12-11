@@ -1,29 +1,78 @@
 <!doctype html>
-<html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Genesis ｜ 创世</title><link rel="stylesheet" href="viewfinder.css">
-</head><body><main>
-<canvas id="sky" aria-label="交互宇宙"></canvas>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03050a">
+<title>Genesis ｜ 创世</title>
+<link rel="stylesheet" href="viewfinder.css">
+</head>
+<body>
+<main>
+<canvas id="sky" aria-label="交互宇宙，拖动天体，双击空处创造"></canvas>
 <header>
-<div class="signature"><i class="orbit-mark" aria-hidden="true"></i><b>Genesis</b><span>创世</span></div>
-<div class="entry"><button id="cameraStart">开启手势</button><button class="help-trigger" id="help" title="操作指南" aria-label="打开操作指南">?</button></div>
+ <div class="signature" aria-label="Genesis 创世">
+  <svg viewBox="0 0 52 52" aria-hidden="true">
+   <circle cx="26" cy="26" r="18" stroke-dasharray="55 5 43 10" transform="rotate(-35 26 26)"/>
+   <ellipse cx="26" cy="26" rx="27" ry="6" transform="rotate(-35 26 26)"/>
+   <path fill="currentColor" stroke="none" d="M26 9C27 22 28 24 39 26C28 27 27 30 26 43C25 30 24 28 13 26C24 25 25 22 26 9Z"/>
+   <circle cx="11" cy="16" r="2.1" fill="currentColor" stroke="none"/>
+  </svg><span>GENESIS</span>
+ </div>
+ <nav id="modeTabs" class="glass" aria-label="交互模式">
+  <button data-mode="mouse"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg>自由探索</button>
+  <button data-mode="hands" id="cameraStart"><svg viewBox="0 0 24 24"><path d="M7.5 13V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-12 5L3 14a1.65 1.65 0 0 1 2.5-2Z"/></svg>手势控制</button>
+  <button data-mode="film"><svg viewBox="0 0 24 24"><path d="M6.5 4.7q0-1.8 1.6-.9L20 11q1.4 1 0 2L8.1 20.2q-1.6.9-1.6-.9Z"/></svg>电影演示</button>
+ </nav>
+ <div class="buttons">
+  <button id="sound" title="声音" aria-label="声音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+  <button id="help" title="操作指南" aria-label="打开操作指南"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.25 9a2.8 2.8 0 1 1 4.15 2.4C12.3 12 12 12.6 12 13.6M12 16.7v.1"/></svg></button>
+  <button id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg></button>
+ </div>
 </header>
-<label class="catalog"><span>创造天体</span><select id="species" aria-label="选择要创造的天体"></select></label>
-<div class="subject"><small id="selection"></small><strong id="subjectName"></strong></div>
-<dialog id="manual" aria-labelledby="manualTitle"><form method="dialog">
-<div class="manual-head"><h2 id="manualTitle">操作指南</h2><button aria-label="关闭操作指南">×</button></div>
-<dl><dt>选择天体</dt><dd>点选天体，或比 V 切换下一种。放下再比可继续切换。</dd><dt>创造天体</dt><dd>张开单掌，或双击空处</dd><dt>移动天体</dt><dd>食指光圈对准天体，捏合抓住，张手放下。要继续创造，可先伸食指再张掌。</dd><dt>潮汐撕裂</dt><dd>将恒星缓缓移向黑洞</dd><dt>双手演化</dt><dd>先让两只张开的手掌同时入镜。两个光圈出现后，拉开形成星系，转动改变自旋，聚拢压缩</dd><dt>引爆与吞噬</dt><dd>握拳引爆，双掌合拢再张开召唤黑洞</dd><dt>切换形态</dt><dd>键盘 1 至 5</dd><dt>纯净录制</dt><dd>按 H 隐藏或恢复界面</dd><dt>重播电影</dt><dd>电影模式下按空格</dd></dl><a style="color:#e3cba9" href="./gesture-manual.png" target="_blank" rel="noopener">查看完整手势说明图</a>
-</form></dialog>
-<div id="palms" aria-hidden="true" hidden></div><div id="finger" hidden></div><div id="guide"></div><div id="title"></div>
+<select id="mode" hidden><option value="mouse"></option><option value="hands"></option><option value="film"></option><option value="debug"></option></select>
+<select id="species" hidden></select>
+<div id="guide"></div>
+<div id="title"></div>
+<footer>
+ <div class="subject"><small id="selection"></small><div><strong id="subjectName"></strong><span id="latin"></span></div></div>
+ <section class="catalog" aria-label="选择创造的天体">
+  <div class="tip"><span id="instruction">选择天体，双击空处创造</span></div>
+  <div class="tray glass">
+   <button data-kind="0"><img src="orb0.png" alt="">太阳</button>
+   <button data-kind="1"><img src="orb1.png" alt="">月球</button>
+   <button data-kind="2"><img src="orb2.png" alt="">天王星</button>
+   <button data-kind="3"><img src="orb3.png" alt="">海王星</button>
+   <button data-kind="4"><img src="orb4.png" alt="">火星</button>
+   <button data-kind="5"><img src="orb5.png" alt="">土星</button>
+  </div>
+ </section>
+ <div class="timeline glass">
+  <button id="replay" aria-label="重播电影" title="重播电影"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.2 7M4 4v6h6"/></svg></button>
+  <span id="elapsed">00:00</span><progress max="30" value="0" aria-label="电影进度"></progress><span>00:30</span>
+ </div>
+ <div class="buttons tools">
+  <button id="ratio" title="切换画幅" aria-label="切换画幅"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M7 5v14M17 5v14"/></svg><span>自适应</span></button>
+  <button id="hide" title="隐藏界面 (H)" aria-label="隐藏界面"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+ </div>
+</footer>
+<div id="palms" aria-hidden="true" hidden></div><div id="finger" hidden></div>
 <aside hidden><video muted playsinline></video><canvas id="bones"></canvas></aside>
 <pre></pre><div id="hint" role="status"></div>
-<footer>
-<button id="tools" aria-expanded="false" aria-controls="controls"><i aria-hidden="true">☷</i>取景控制</button>
-<div id="controls">
-<nav id="modeTabs" aria-label="交互模式"><button data-mode="mouse">鼠标键盘</button><button data-mode="hands">手势</button><button data-mode="film">电影</button><button data-mode="debug">调试</button></nav>
-<label class="mode"><i aria-hidden="true">◈</i><select id="mode" aria-label="交互模式"><option value="mouse">鼠标键盘</option><option value="film">电影演示</option><option value="hands">实时手势</option><option value="debug">识别调试</option></select><span aria-hidden="true">⌃</span></label>
-<div class="strip">
-<button id="ratio" title="切换画幅" aria-label="切换画幅">16:9</button>
-<button id="sound" title="程序化音效" aria-label="程序化音效" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
-<button id="full" title="切换全屏" aria-label="切换全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg></button>
-</div></div></footer></main><script type="module" src="./app.js"></script></body></html>
+<dialog id="manual" aria-labelledby="manualTitle"><form method="dialog">
+ <div class="manual-head"><h2 id="manualTitle">操作指南</h2><button aria-label="关闭指南">×</button></div>
+ <dl>
+  <dt>选择与创造</dt><dd>轻点底部星球，双击空处创造。手势模式下比 V 切换，张开单掌创造。</dd>
+  <dt>移动天体</dt><dd>直接拖动，或用食指光圈瞄准，捏合抓住，张手放下。伸出食指再张掌可继续创造。</dd>
+  <dt>潮汐撕裂</dt><dd>将右上方的蓝白恒星缓缓移向黑洞。</dd>
+  <dt>双手演化</dt><dd>双掌张开，出现两个光圈后，拉开形成星系，转动改变自旋，聚拢压缩。</dd>
+  <dt>引爆与吞噬</dt><dd>握拳引爆超新星，双掌合拢再张开召唤黑洞。</dd>
+  <dt>键盘操控</dt><dd>按 1 到 5 切换形态，左右键旋转，滚轮缩放。电影模式按空格重播。</dd>
+  <dt>纯净录制</dt><dd>点眼睛图标隐藏界面，轻点画面恢复。也可以按 H 键切换。</dd>
+ </dl>
+ <div class="manual-actions"><a href="./gesture-manual.png" target="_blank" rel="noopener">完整手势说明图 ↗</a><button data-mode="debug">识别调试</button></div>
+ <p>摄像头画面始终隐藏，手势仅在本机识别。</p>
+</form></dialog>
+</main>
+<script type="module" src="./app.js"></script>
+</body></html>

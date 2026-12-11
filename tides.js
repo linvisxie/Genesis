@@ -7,7 +7,7 @@ export function tides(bodies, dt, aspectX, aspectY, scale, held) {
     if (star.phase !== 'star') { star.capture = null; continue; }
     let best = Infinity, sink;
     for (const hole of bodies) {
-      if (hole.phase !== 'hole' || (star.capture && hole !== star.capture)) continue;
+      if (hole === star.orbiting || hole.phase !== 'hole' || (star.capture && hole !== star.capture)) continue;
       const dx = (hole.cx - star.cx) * aspectX;
       const dy = (hole.cy - star.cy) * aspectY;
       const radius = hole.zoom * scale;
